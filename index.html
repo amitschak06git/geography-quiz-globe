@@ -17,6 +17,12 @@
 <div class="stage">
   <div class="hud">
     <div class="quest">Find: <span class="flagbox" id="qflag"></span> <span id="qname">—</span></div>
+    <div class="stats">
+      <span class="stat" id="statLevel">Explorer</span>
+      <span class="stat" id="statStreak">🔥 0</span>
+      <span class="stat" id="statStars">⭐ 0</span>
+      <span class="stat" id="statFound">0/0</span>
+    </div>
     <div class="btnrow">
       <button class="btn" id="resetView">Reset view</button>
       <button class="btn" id="resetGame">Restart</button>
@@ -30,6 +36,7 @@
   <div class="found-row" id="foundRow"></div>
 </div>
 
+<script src="js/countries-data.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

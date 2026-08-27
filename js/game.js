@@ -1,31 +1,10 @@
 const PALETTE = { NA: '#4f9bf5', SA: '#f77c7a', EU: '#ffc247', AF: '#5fd48d', AS: '#a878e8', OC: '#38d0bb', AN: '#e4ebf0' };
 const INK = '#20343f', COAST = '#c9d6de', TARGET_COLOR = '#f5a623';
+const LEVELS = { 1: 'Explorer', 2: 'Adventurer', 3: 'Globetrotter' };
 
-// Natural Earth id -> continent overrides for ambiguous centroid cases (Russia, Indonesia, Caribbean, etc).
-// Replace with a proper ISO-3166 region lookup before shipping past the demo country set.
-const OVERRIDE = {
-  10: 'AN', 643: 'EU', 792: 'AS', 398: 'AS', 268: 'AS', 51: 'AS', 31: 'AS', 360: 'AS', 608: 'AS', 458: 'AS', 96: 'AS', 626: 'AS',
-  704: 'AS', 764: 'AS', 116: 'AS', 418: 'AS', 104: 'AS', 36: 'OC', 554: 'OC', 598: 'OC', 90: 'OC', 548: 'OC', 242: 'OC', 540: 'OC', 258: 'OC',
-  706: 'AF', 450: 'AF', 480: 'AF', 174: 'AF', 262: 'AF', 232: 'AF', 231: 'AF', 404: 'AF', 800: 'AF', 834: 'AF',
-  591: 'NA', 188: 'NA', 558: 'NA', 780: 'NA', 84: 'NA', 222: 'NA', 320: 'NA', 340: 'NA', 214: 'NA', 332: 'NA', 388: 'NA', 192: 'NA', 44: 'NA', 630: 'NA', 304: 'NA',
-};
-function continentOf(f) {
-  const id = +f.id;
-  if (OVERRIDE[id]) return OVERRIDE[id];
-  const [lon, lat] = d3.geoCentroid(f);
-  if (lat < -58) return 'AN';
-  if (lon >= -25 && lon <= 42 && lat >= 34 && lat <= 72) return 'EU';
-  if (lon >= -20 && lon <= 43 && lat >= -36 && lat <= 37) return 'AF';
-  if (lat < -10 && lon > 110) return 'OC';
-  if (lon >= 25 && lat >= -12) return 'AS';
-  if (lon >= -170 && lon <= -30 && lat > 13) return 'NA';
-  if (lon >= -95 && lon <= -30 && lat <= 13) return 'SA';
-  return 'AS';
-}
-
-// Demo quiz set — extend NAMES / ORDER / FLAGS / FACTS together as the country list grows.
-const NAMES = { 124: 'Canada', 604: 'Peru', 250: 'France', 752: 'Sweden', 566: 'Nigeria', 356: 'India', 392: 'Japan', 36: 'Australia' };
-const ORDER = [604, 250, 752, 566, 356, 392, 36, 124];
+// Verified, simple terrain facts for the original demo set — deliberately not extended to the full country
+// list, since inventing facts for ~250 countries risks teaching a 5-7 year old something wrong. Unverified
+// countries just get a plain "Yes! <Country>!" with no fact clause.
 const FACTS = {
   604: 'Peru has the Andes Mountains and part of the Amazon rainforest.',
   250: 'France has the Alps mountains and a long Atlantic coast.',
@@ -37,25 +16,10 @@ const FACTS = {
   124: 'Canada has the Rocky Mountains and countless lakes.',
 };
 
-// Placeholder flag geometry (colored bands/shapes) — swap for real flag SVG/PNG assets per country, 26x18px chip.
-const FLAGS = {
-  124: g => band(g, 'v', ['#ff3b30', '#ffffff', '#ff3b30']),
-  604: g => band(g, 'v', ['#d91023', '#ffffff', '#d91023']),
-  250: g => band(g, 'v', ['#0b3f91', '#ffffff', '#e1000f']),
-  752: g => { rect(g, 0, 0, 18, 12, '#006aa7'); rect(g, 6.5, 0, 3.4, 12, '#fecc00'); rect(g, 0, 4.3, 18, 3.4, '#fecc00'); },
-  566: g => band(g, 'v', ['#008751', '#ffffff', '#008751']),
-  356: g => band(g, 'h', ['#ff9933', '#ffffff', '#138808']),
-  392: g => { rect(g, 0, 0, 18, 12, '#ffffff'); circ(g, 9, 6, 3.4, '#bc002d'); },
-  36: g => rect(g, 0, 0, 18, 12, '#00247d'),
-};
-function rect(g, x, y, w, h, f) { g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('fill', f); }
-function band(g, dir, cols) { cols.forEach((c, i) => dir === 'v' ? rect(g, i * 6, 0, 6, 12, c) : rect(g, 0, i * 4, 18, 4, c)); }
-function circ(g, cx, cy, r, f) { g.append('circle').attr('cx', cx).attr('cy', cy).attr('r', r).attr('fill', f); }
-function drawFlagSvg(id) {
-  const svg = d3.select(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
-    .attr('viewBox', '0 0 18 12').attr('width', '100%').attr('height', '100%');
-  (FLAGS[id] || FLAGS[124])(svg);
-  return svg.node().outerHTML;
+function flagImg(id, cls) {
+  const c = COUNTRY_DATA[id];
+  if (!c || !c.iso2) return '';
+  return `<img class="${cls}" src="https://flagcdn.com/w80/${c.iso2.toLowerCase()}.png" alt="${c.name} flag" loading="lazy">`;
 }
 
 const frame = document.getElementById('frame');
@@ -193,10 +157,60 @@ function positionOverlay() {
     if (!visible(c)) return;
     const p = projection(c);
     html += `<div class="pin" style="left:${p[0]}px;top:${p[1] - 6}px">
-      <div class="chip">${drawFlagSvg(id)}</div><div class="stem"></div></div>
-      <div class="lbl" style="left:${p[0]}px;top:${p[1] + 18}px"><span class="chk">✓</span>${NAMES[id]}</div>`;
+      <div class="chip">${flagImg(id, 'chip-img')}</div><div class="stem"></div></div>
+      <div class="lbl" style="left:${p[0]}px;top:${p[1] + 18}px"><span class="chk">✓</span>${COUNTRY_DATA[id].name}</div>`;
   });
   overlay.innerHTML = html;
+}
+
+// ── Progress persistence (stars / best streak survive a reload; per-round state does not) ─────────────
+const PROGRESS_KEY = 'geoquiz_progress_v1';
+let stars = 0, streak = 0, bestStreak = 0;
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (raw) { const p = JSON.parse(raw); stars = p.stars || 0; bestStreak = p.bestStreak || 0; }
+  } catch (e) { /* localStorage unavailable — play without persistence */ }
+}
+function saveProgress() {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ stars, bestStreak })); } catch (e) { /* ignore */ }
+}
+
+// ── Adaptive difficulty ─────────────────────────────────────────────────────────────────────────────
+// Countries are bucketed into 3 recognizability tiers (see countries-data.js). The next question leans
+// toward harder tiers on a hot streak and easier tiers after a run of misses, tracked via a rolling
+// window of "was this question solved without a wrong tap" results.
+let QUIZ_POOL = [];
+let TIER_POOLS = { 1: [], 2: [], 3: [] };
+let askedIds = new Set();
+let currentTier = 1;
+let hadMiss = false;
+const ROLLING_WINDOW = 5;
+let rollingResults = [];
+
+function pickTier() {
+  if (rollingResults.length >= 3) {
+    const acc = rollingResults.reduce((a, b) => a + (b ? 1 : 0), 0) / rollingResults.length;
+    if (acc >= 0.8) currentTier = Math.min(3, currentTier + 1);
+    else if (acc < 0.4) currentTier = Math.max(1, currentTier - 1);
+  }
+  const roll = Math.random();
+  if (roll < 0.6) return currentTier;
+  if (roll < 0.85) return Math.max(1, currentTier - 1);
+  return Math.min(3, currentTier + 1);
+}
+
+function pickNextTarget() {
+  const tier = pickTier();
+  let pool = TIER_POOLS[tier].filter(id => !askedIds.has(id));
+  if (pool.length === 0) {
+    for (const t of [1, 2, 3]) {
+      pool = TIER_POOLS[t].filter(id => !askedIds.has(id));
+      if (pool.length) break;
+    }
+  }
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(topo => {
@@ -204,23 +218,36 @@ d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').the
   countries.forEach(f => { f.id = +f.id; });
   interiors = topojson.mesh(topo, topo.objects.countries, (a, b) => a !== b);
   coast = topojson.mesh(topo, topo.objects.countries, (a, b) => a === b);
-  countries.forEach(f => f.__c = continentOf(f));
+  countries.forEach(f => { const d = COUNTRY_DATA[f.id]; f.__c = d ? d.continent : null; });
+
+  const present = new Set(countries.map(f => f.id));
+  QUIZ_POOL = Object.keys(COUNTRY_DATA).map(Number)
+    .filter(id => present.has(id) && COUNTRY_DATA[id].iso2 && COUNTRY_DATA[id].tier);
+  TIER_POOLS = { 1: [], 2: [], 3: [] };
+  QUIZ_POOL.forEach(id => TIER_POOLS[COUNTRY_DATA[id].tier].push(id));
+
+  loadProgress();
   resize();
   nextQuestion();
 });
 window.addEventListener('resize', resize);
 
-let qi = 0;
 function nextQuestion() {
-  if (qi >= ORDER.length) {
+  hadMiss = false;
+  const id = pickNextTarget();
+  if (id == null) {
     targetId = null;
-    document.getElementById('qname').textContent = 'All found! 🎉';
+    document.getElementById('qname').textContent = `All ${QUIZ_POOL.length} found! 🎉`;
     document.getElementById('qflag').innerHTML = '';
+    updateHud();
     return;
   }
-  targetId = ORDER[qi];
-  document.getElementById('qname').textContent = NAMES[targetId];
-  document.getElementById('qflag').innerHTML = drawFlagSvg(targetId);
+  targetId = id;
+  askedIds.add(id);
+  document.getElementById('qname').textContent = COUNTRY_DATA[id].name;
+  document.getElementById('qflag').innerHTML = flagImg(id, 'flagbox-img');
+  updateHud();
+  positionOverlay(); // refresh the target ring immediately — don't wait for the next drag/zoom
 }
 
 function showToast(msg, ok) {
@@ -233,9 +260,17 @@ function showToast(msg, ok) {
 
 function renderFoundRow() {
   const row = document.getElementById('foundRow');
-  row.innerHTML = ORDER.map(id => `<div class="f${foundIds.has(id) ? ' on' : ''}">${foundIds.has(id) ? drawFlagSvg(id) : ''}</div>`).join('');
+  const recent = [...foundIds].slice(-24);
+  row.innerHTML = recent.map(id => `<div class="f on">${flagImg(id, 'f-img')}</div>`).join('');
 }
 renderFoundRow();
+
+function updateHud() {
+  document.getElementById('statLevel').textContent = LEVELS[currentTier];
+  document.getElementById('statStreak').textContent = `🔥 ${streak}`;
+  document.getElementById('statStars').textContent = `⭐ ${stars}`;
+  document.getElementById('statFound').textContent = `${foundIds.size}/${QUIZ_POOL.length}`;
+}
 
 canvas.addEventListener('click', ev => {
   if (targetId == null) return;
@@ -247,9 +282,24 @@ canvas.addEventListener('click', ev => {
   if (hit && hit.id === targetId) {
     foundIds.add(targetId);
     renderFoundRow();
-    showToast('Yes! ' + NAMES[targetId] + ' — ' + (FACTS[targetId] || ''), true);
-    qi++; nextQuestion();
+
+    rollingResults.push(!hadMiss);
+    if (rollingResults.length > ROLLING_WINDOW) rollingResults.shift();
+
+    stars += 1;
+    streak += 1;
+    if (streak % 3 === 0) stars += 2; // small bonus for a 3-answer run
+    bestStreak = Math.max(bestStreak, streak);
+    saveProgress();
+
+    const factClause = FACTS[targetId] ? ' — ' + FACTS[targetId] : '!';
+    showToast('Yes! ' + COUNTRY_DATA[targetId].name + factClause, true);
+    nextQuestion();
   } else if (hit) {
+    hadMiss = true;
+    streak = 0;
+    saveProgress();
+    updateHud();
     showToast('Try again', false);
   }
 });
@@ -287,4 +337,15 @@ canvas.addEventListener('touchmove', ev => {
 canvas.addEventListener('touchend', () => pinchDist = null);
 
 document.getElementById('resetView').onclick = () => { rotate = [70, 10, 0]; scale = baseScale; projection.rotate(rotate).scale(scale); draw(); };
-document.getElementById('resetGame').onclick = () => { qi = 0; foundIds = new Set(); renderFoundRow(); nextQuestion(); };
+document.getElementById('resetGame').onclick = () => {
+  // Restarts the round (found countries, streak, difficulty) but keeps lifetime stars/best streak —
+  // those are meant to read like a persistent high score, not a per-session counter.
+  askedIds = new Set();
+  foundIds = new Set();
+  currentTier = 1;
+  streak = 0;
+  rollingResults = [];
+  hadMiss = false;
+  renderFoundRow();
+  nextQuestion();
+};
