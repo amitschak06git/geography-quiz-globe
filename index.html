@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geography Quiz Globe</title>
+<link rel="stylesheet" href="css/styles.css">
+<script src="https://unpkg.com/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js" integrity="sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67" crossorigin="anonymous"></script>
+</head>
+<body>
+<header>
+  <h1>Find the country!</h1>
+  <p>Drag to spin the globe, scroll or pinch to zoom in and out. Tap the glowing country to answer.</p>
+</header>
+
+<div class="stage">
+  <div class="hud">
+    <div class="quest">Find: <span class="flagbox" id="qflag"></span> <span id="qname">—</span></div>
+    <div class="btnrow">
+      <button class="btn" id="resetView">Reset view</button>
+      <button class="btn" id="resetGame">Restart</button>
+    </div>
+  </div>
+  <div class="frame" id="frame">
+    <canvas id="globe"></canvas>
+    <div class="overlay" id="overlay"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="found-row" id="foundRow"></div>
+</div>
+
+<script src="js/game.js"></script>
+</body>
+</html>
